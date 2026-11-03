@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Birthday Info Sheet</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  html, body { margin: 0; padding: 0; background: #fff; }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    color: #000;
+  }
+  @keyframes sidebarFadeIn {
+    from { opacity: 0; transform: scaleY(0.96); }
+    to   { opacity: 1; transform: scaleY(1); }
+  }
+  @keyframes contentFadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .sidebar-anim { animation: sidebarFadeIn 700ms ease-out forwards; }
+  .content-anim { animation: contentFadeIn 500ms ease-out forwards; }
+  #loading {
+    padding: 3rem 2rem;
+    text-align: center;
+    color: #888;
+    font-family: ui-sans-serif, system-ui, sans-serif;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div id="root"><div id="loading">Loading…</div></div>
+
+<script type="text/babel" id="app-source">
+const { useState, useEffect, useRef, useMemo } = React;
+const { createPortal, createRoot } = ReactDOM;
+
+/* ============ DATA: Western zodiac ============ */
+
+const ZODIAC_SIGNS = [
+  {
+    name: "Aries", symbol: "♈",
+    startDate: [3, 21], endDate: [4, 19],
+    element: "Fire", modality: "Cardinal", rulingPlanet: "Mars",
+    color: "#E23B3B", colorName: "Red",
+    goodTraits: ["Courageous","Determined","Confident","Enthusiastic","Optimistic","Honest","Passionate","Adventurous","Born leader","Quick to act"],
+    badTraits: ["Impatient","Impulsive","Short-tempered","Aggressive","Self-centered","Reckless","Argumentative","Overly competitive"],
+    luckyNumbers: [1, 9, 17],
+    compatibleWith: ["Leo","Sagittarius","Gemini","Aquarius"],
+    description: "Aries is the first sign of the zodiac. It is a cardinal fire sign ruled by Mars. Its symbol is the Ram. The Sun is in Aries approximately from March 21 to April 19 each year. People born under this sign are commonly described as energetic, action-oriented, and willing to initiate.",
+    strengths: "Bold, energetic, and inclined to initiate",
+    weaknesses: "Impatient and prone to acting without planning",
+    decanRulers: ["Mars","Sun","Jupiter"],
+    polarity: "Yang", naturalHouse: 1, oppositeSign: "Libra",
+    bodyPart: "Head, face, and brain", luckyDay: "Tuesday", startLongitude: 0,
+    luckyColors: ["Red","Scarlet","Crimson"],
+  },
+  {
+    name: "Taurus", symbol: "♉",
+    startDate: [4, 20], endDate: [5, 20],
+    element: "Earth", modality: "Fixed", rulingPlanet: "Venus",
+    color: "#3E8E3E", colorName: "Green",
+    goodTraits: ["Reliable","Patient","Practical","Devoted","Responsible","Loyal","Persistent","Hardworking","Sensual","Grounded"],
+    badTraits: ["Stubborn","Possessive","Materialistic","Self-indulgent","Inflexible","Slow to change","Compromise-averse"],
+    luckyNumbers: [2, 6, 9],
+    compatibleWith: ["Virgo","Capricorn","Cancer","Pisces"],
+    description: "Taurus is the second sign of the zodiac. It is a fixed earth sign ruled by Venus. Its symbol is the Bull. The Sun is in Taurus approximately from April 20 to May 20. People born under this sign are commonly described as patient, reliable, and oriented toward stability and comfort.",
+    strengths: "Loyal, patient, and grounded",
+    weaknesses: "Possessive, inflexible, and resistant to change",
+    decanRulers: ["Venus","Mercury","Saturn"],
+    polarity: "Yin", naturalHouse: 2, oppositeSign: "Scorpio",
+    bodyPart: "Throat, neck, and thyroid", luckyDay: "Friday", startLongitude: 30,
+    luckyColors: ["Green","Pink","Earth tones"],
+  },
+  {
+    name: "Gemini", symbol: "♊",
+    startDate: [5, 21], endDate: [6, 20],
+    element: "Air", modality: "Mutable", rulingPlanet: "Mercury",
+    color: "#F2C500", colorName: "Yellow",
+    goodTraits: ["Curious","Adaptable","Quick-witted","Communicative","Sociable","Versatile","Enthusiastic","Affectionate","Clever"],
+    badTraits: ["Nervous","Inconsistent","Indecisive","Superficial","Restless","Gossipy","Non-committal","Easily bored"],
+    luckyNumbers: [5, 7, 14],
+    compatibleWith: ["Libra","Aquarius","Aries","Leo"],
+    description: "Gemini is the third sign of the zodiac. It is a mutable air sign ruled by Mercury. Its symbol is the Twins. The Sun is in Gemini approximately from May 21 to June 20. People born under this sign are commonly described as curious, sociable, and verbally expressive.",
+    strengths: "Witty, curious, and adaptable",
+    weaknesses: "Restless, inconsistent, and non-committal",
+    decanRulers: ["Mercury","Venus","Uranus"],
+    polarity: "Yang", naturalHouse: 3, oppositeSign: "Sagittarius",
+    bodyPart: "Lungs, arms, hands, and shoulders", luckyDay: "Wednesday", startLongitude: 60,
+    luckyColors: ["Yellow","Light Blue","Silver"],
+  },
+  {
+    name: "Cancer", symbol: "♋",
+    startDate: [6, 21], endDate: [7, 22],
+    element: "Water", modality: "Cardinal", rulingPlanet: "Moon",
+    color: "#B7C2C7", colorName: "Silver",
+    goodTraits: ["Loyal","Emotional","Sympathetic","Protective","Intuitive","Caring","Nurturing","Imaginative","Persuasive"],
+    badTraits: ["Moody","Pessimistic","Suspicious","Manipulative","Insecure","Clingy","Over-sensitive","Easily hurt"],
+    luckyNumbers: [2, 7, 11],
+    compatibleWith: ["Scorpio","Pisces","Taurus","Virgo"],
+    description: "Cancer is the fourth sign of the zodiac. It is a cardinal water sign ruled by the Moon. Its symbol is the Crab. The Sun is in Cancer approximately from June 21 to July 22. People born under this sign are commonly described as empathetic, protective, and oriented toward home and family.",
+    strengths: "Nurturing, intuitive, and protective",
+    weaknesses: "Moody, insecure, and avoidant",
+    decanRulers: ["Moon","Pluto","Neptune"],
+    polarity: "Yin", naturalHouse: 4, oppositeSign: "Capricorn",
+    bodyPart: "Chest, breasts, and stomach", luckyDay: "Monday", startLongitude: 90,
+    luckyColors: ["Silver","Sea Green","Pale Yellow"],
+  },
+  {
+    name: "Leo", symbol: "♌",
+    startDate: [7, 23], endDate: [8, 22],
+    element: "Fire", modality: "Fixed", rulingPlanet: "Sun",
+    color: "#E8A810", colorName: "Gold",
+    goodTraits: ["Generous","Warm-hearted","Creative","Cheerful","Charismatic","Passionate","Confident","Loyal","Humorous"],
+    badTraits: ["Arrogant","Stubborn","Self-centered","Vain","Possessive","Demanding","Dramatic","Ego-driven"],
+    luckyNumbers: [1, 4, 19],
+    compatibleWith: ["Aries","Sagittarius","Gemini","Libra"],
+    description: "Leo is the fifth sign of the zodiac. It is a fixed fire sign ruled by the Sun. Its symbol is the Lion. The Sun is in Leo approximately from July 23 to August 22. People born under this sign are commonly described as confident, generous, and expressive.",
+    strengths: "Charismatic, generous, and creative",
+    weaknesses: "Proud, attention-seeking, and vain",
+    decanRulers: ["Sun","Jupiter","Mars"],
+    polarity: "Yang", naturalHouse: 5, oppositeSign: "Aquarius",
+    bodyPart: "Heart, spine, and upper back", luckyDay: "Sunday", startLongitude: 120,
+    luckyColors: ["Gold","Orange","Royal Red"],
+  },
+  {
+    name: "Virgo", symbol: "♍",
+    startDate: [8, 23], endDate: [9, 22],
+    element: "Earth", modality: "Mutable", rulingPlanet: "Mercury",
+    color: "#1E5E20", colorName: "Forest Green",
+    goodTraits: ["Meticulous","Practical","Analytical","Hardworking","Kind","Reliable","Intelligent","Modest","Dedicated"],
+    badTraits: ["Overcritical","Perfectionist","Fussy","Worrier","Harsh","Skeptical","Cold","Judgmental"],
+    luckyNumbers: [3, 6, 12],
+    compatibleWith: ["Taurus","Capricorn","Cancer","Scorpio"],
+    description: "Virgo is the sixth sign of the zodiac. It is a mutable earth sign ruled by Mercury. Its symbol is the Maiden. The Sun is in Virgo approximately from August 23 to September 22. People born under this sign are commonly described as analytical, practical, and detail-oriented.",
+    strengths: "Precise, analytical, and reliable",
+    weaknesses: "Perfectionist, critical, and anxious",
+    decanRulers: ["Mercury","Saturn","Venus"],
+    polarity: "Yin", naturalHouse: 6, oppositeSign: "Pisces",
+    bodyPart: "Intestines, spleen, and digestive system", luckyDay: "Wednesday", startLongitude: 150,
+    luckyColors: ["Navy Blue","Dark Green","Brown"],
+  },
+  {
+    name: "Libra", symbol: "♎",
+    startDate: [9, 23], endDate: [10, 22],
+    element: "Air", modality: "Cardinal", rulingPlanet: "Venus",
+    color: "#E36BA0", colorName: "Pink",
+    goodTraits: ["Diplomatic","Fair","Sociable","Charming","Easygoing","Cooperative","Aesthetic","Idealistic","Graceful"],
+    badTraits: ["Indecisive","Avoidant","Unreliable","Vain","Holds grudges","Flirtatious","People-pleasing","Self-pitying"],
+    luckyNumbers: [4, 6, 13],
+    compatibleWith: ["Gemini","Aquarius","Leo","Sagittarius"],
+    description: "Libra is the seventh sign of the zodiac. It is a cardinal air sign ruled by Venus. Its symbol is the Scales. The Sun is in Libra approximately from September 23 to October 22. People born under this sign are commonly described as diplomatic, cooperative, and oriented toward balance and aesthetics.",
+    strengths: "Charming, fair-minded, and cooperative",
+    weaknesses: "Indecisive, avoidant, and people-pleasing",
+    decanRulers: ["Venus","Uranus","Mercury"],
+    polarity: "Yang", naturalHouse: 7, oppositeSign: "Aries",
+    bodyPart: "Kidneys and lower back", luckyDay: "Friday", startLongitude: 180,
+    luckyColors: ["Pink","Pale Blue","Lavender"],
+  },
+  {
+    name: "Scorpio", symbol: "♏",
+    startDate: [10, 23], endDate: [11, 21],
+    element: "Water", modality: "Fixed", rulingPlanet: "Pluto",
+    color: "#6E1423", colorName: "Maroon",
+    goodTraits: ["Passionate","Resourceful","Brave","Loyal","Intuitive","Determined","Magnetic","Persuasive","Deep-feeling"],
+    badTraits: ["Jealous","Possessive","Secretive","Manipulative","Vengeful","Resentful","Obsessive","Suspicious"],
+    luckyNumbers: [8, 11, 18],
+    compatibleWith: ["Cancer","Pisces","Virgo","Capricorn"],
+    description: "Scorpio is the eighth sign of the zodiac. It is a fixed water sign ruled by Pluto (traditionally Mars). Its symbol is the Scorpion. The Sun is in Scorpio approximately from October 23 to November 21. People born under this sign are commonly described as intense, perceptive, and reserved.",
+    strengths: "Intense, loyal, and perceptive",
+    weaknesses: "Jealous, secretive, and unforgiving",
+    decanRulers: ["Pluto","Neptune","Moon"],
+    polarity: "Yin", naturalHouse: 8, oppositeSign: "Taurus",
+    bodyPart: "Reproductive organs and bowels", luckyDay: "Tuesday", startLongitude: 210,
+    luckyColors: ["Maroon","Black","Dark Red"],
+  },
+  {
+    name: "Sagittarius", symbol: "♐",
+    startDate: [11, 22], endDate: [12, 21],
+    element: "Fire", modality: "Mutable", rulingPlanet: "Jupiter",
+    color: "#6A2C91", colorName: "Purple",
+    goodTraits: ["Optimistic","Honest","Adventurous","Philosophical","Generous","Idealistic","Humorous","Independent","Enthusiastic"],
+    badTraits: ["Careless","Tactless","Restless","Overconfident","Inconsistent","Dogmatic","Blunt","Commitment-phobic"],
+    luckyNumbers: [3, 7, 21],
+    compatibleWith: ["Aries","Leo","Libra","Aquarius"],
+    description: "Sagittarius is the ninth sign of the zodiac. It is a mutable fire sign ruled by Jupiter. Its symbol is the Archer, traditionally depicted as a centaur. The Sun is in Sagittarius approximately from November 22 to December 21. People born under this sign are commonly described as optimistic, adventurous, and oriented toward learning and travel.",
+    strengths: "Adventurous, philosophical, and optimistic",
+    weaknesses: "Restless, tactless, and non-committal",
+    decanRulers: ["Jupiter","Mars","Sun"],
+    polarity: "Yang", naturalHouse: 9, oppositeSign: "Gemini",
+    bodyPart: "Hips, thighs, and liver", luckyDay: "Thursday", startLongitude: 240,
+    luckyColors: ["Purple","Royal Blue","Turquoise"],
+  },
+  {
+    name: "Capricorn", symbol: "♑",
+    startDate: [12, 22], endDate: [1, 19],
+    element: "Earth", modality: "Cardinal", rulingPlanet: "Saturn",
+    color: "#4A3520", colorName: "Dark Brown",
+    goodTraits: ["Disciplined","Responsible","Patient","Ambitious","Practical","Loyal","Resourceful","Hardworking","Managerial"],
+    badTraits: ["Pessimistic","Rigid","Cold","Calculating","Unforgiving","Condescending","Reserved","Materialistic"],
+    luckyNumbers: [4, 8, 22],
+    compatibleWith: ["Taurus","Virgo","Scorpio","Pisces"],
+    description: "Capricorn is the tenth sign of the zodiac. It is a cardinal earth sign ruled by Saturn. Its symbol is the Sea-Goat. The Sun is in Capricorn approximately from December 22 to January 19. People born under this sign are commonly described as disciplined, ambitious, and long-term oriented.",
+    strengths: "Disciplined, ambitious, and responsible",
+    weaknesses: "Cold, pessimistic, and rigid",
+    decanRulers: ["Saturn","Venus","Mercury"],
+    polarity: "Yin", naturalHouse: 10, oppositeSign: "Cancer",
+    bodyPart: "Knees, bones, and skin", luckyDay: "Saturday", startLongitude: 270,
+    luckyColors: ["Brown","Charcoal","Dark Green"],
+  },
+  {
+    name: "Aquarius", symbol: "♒",
+    startDate: [1, 20], endDate: [2, 18],
+    element: "Air", modality: "Fixed", rulingPlanet: "Uranus",
+    color: "#00B7CF", colorName: "Electric Blue",
+    goodTraits: ["Progressive","Original","Independent","Humanitarian","Intellectual","Inventive","Friendly","Idealistic","Visionary"],
+    badTraits: ["Aloof","Unpredictable","Inconsistent","Detached","Extremist","Stubborn","Impersonal","Sarcastic"],
+    luckyNumbers: [4, 7, 11],
+    compatibleWith: ["Gemini","Libra","Aries","Sagittarius"],
+    description: "Aquarius is the eleventh sign of the zodiac. It is a fixed air sign ruled by Uranus (traditionally Saturn). Its symbol is the Water-Bearer. The Sun is in Aquarius approximately from January 20 to February 18. People born under this sign are commonly described as independent, idealistic, and oriented toward community and innovation.",
+    strengths: "Visionary, independent, and humanitarian",
+    weaknesses: "Detached, contrarian, and aloof",
+    decanRulers: ["Uranus","Mercury","Venus"],
+    polarity: "Yang", naturalHouse: 11, oppositeSign: "Leo",
+    bodyPart: "Ankles, lower legs, and circulation", luckyDay: "Saturday", startLongitude: 300,
+    luckyColors: ["Electric Blue","Turquoise","Silver"],
+  },
+  {
+    name: "Pisces", symbol: "♓",
+    startDate: [2, 19], endDate: [3, 20],
+    element: "Water", modality: "Mutable", rulingPlanet: "Neptune",
+    color: "#2BA29A", colorName: "Sea Green",
+    goodTraits: ["Compassionate","Artistic","Intuitive","Gentle","Wise","Empathetic","Imaginative","Selfless","Adaptable"],
+    badTraits: ["Escapist","Over-idealistic","Over-sensitive","Pessimistic","Lazy","Indecisive","Self-pitying","Gullible","Melancholic"],
+    luckyNumbers: [3, 9, 12],
+    compatibleWith: ["Cancer","Scorpio","Taurus","Capricorn"],
+    description: "Pisces is the twelfth sign of the zodiac. It is a mutable water sign ruled by Neptune (traditionally Jupiter). Its symbol is the Fishes. The Sun is in Pisces approximately from February 19 to March 20. People born under this sign are commonly described as empathetic, artistic, and intuitive.",
+    strengths: "Compassionate, artistic, and empathetic",
+    weaknesses: "Escapist, oversensitive, and indecisive",
+    decanRulers: ["Neptune","Moon","Pluto"],
+    polarity: "Yin", naturalHouse: 12, oppositeSign: "Virgo",
+    bodyPart: "Feet, toes, and lymphatic system", luckyDay: "Thursday", startLongitude: 330,
+    luckyColors: ["Sea Green","Lavender","Aqua"],
+  },
+];
+
+/* ============ DATA: Chinese zodiac ============ */
+
+const CHINESE_ANIMALS = [
+  { name: "Rat", years: [1936,1948,1960,1972,1984,1996,2008,2020], element: "varies", traits: ["Clever","Quick-witted","Resourceful","Charming","Adaptable"], description: "The Rat is the first animal in the 12-year Chinese zodiac cycle. People born in Rat years are commonly described as clever, sociable, and resourceful. The Rat is associated with quick thinking and adaptability." },
+  { name: "Ox", years: [1937,1949,1961,1973,1985,1997,2009,2021], element: "varies", traits: ["Diligent","Dependable","Strong","Determined","Patient"], description: "The Ox is the second animal in the Chinese zodiac. People born in Ox years are commonly described as diligent, patient, and methodical. The Ox is associated with reliability and strength." },
+  { name: "Tiger", years: [1938,1950,1962,1974,1986,1998,2010,2022], element: "varies", traits: ["Brave","Confident","Competitive","Charismatic","Rebellious"], description: "The Tiger is the third animal in the Chinese zodiac. People born in Tiger years are commonly described as brave, confident, and competitive. The Tiger is associated with assertiveness and courage." },
+  { name: "Rabbit", years: [1939,1951,1963,1975,1987,1999,2011,2023], element: "varies", traits: ["Quiet","Elegant","Kind","Responsible","Diplomatic"], description: "The Rabbit is the fourth animal in the Chinese zodiac. People born in Rabbit years are commonly described as gentle, diplomatic, and attentive. The Rabbit is associated with tact and grace." },
+  { name: "Dragon", years: [1940,1952,1964,1976,1988,2000,2012,2024], element: "varies", traits: ["Confident","Intelligent","Ambitious","Charismatic","Lucky"], description: "The Dragon is the fifth animal in the Chinese zodiac and the only mythical creature in the cycle. People born in Dragon years are commonly described as confident, ambitious, and charismatic. The Dragon is associated with leadership and good fortune." },
+  { name: "Snake", years: [1941,1953,1965,1977,1989,2001,2013,2025], element: "varies", traits: ["Graceful","Wise","Enigmatic","Intuitive","Strategic"], description: "The Snake is the sixth animal in the Chinese zodiac. People born in Snake years are commonly described as observant, wise, and reserved. The Snake is associated with intuition and strategic thinking." },
+  { name: "Horse", years: [1942,1954,1966,1978,1990,2002,2014,2026], element: "varies", traits: ["Animated","Energetic","Independent","Warm","Restless"], description: "The Horse is the seventh animal in the Chinese zodiac. People born in Horse years are commonly described as energetic, sociable, and independent. The Horse is associated with movement and enthusiasm." },
+  { name: "Goat", years: [1943,1955,1967,1979,1991,2003,2015,2027], element: "varies", traits: ["Calm","Gentle","Sympathetic","Creative","Elegant"], description: "The Goat (also called Sheep or Ram) is the eighth animal in the Chinese zodiac. People born in Goat years are commonly described as gentle, creative, and sympathetic. The Goat is associated with calm and aesthetic sensitivity." },
+  { name: "Monkey", years: [1944,1956,1968,1980,1992,2004,2016,2028], element: "varies", traits: ["Clever","Curious","Mischievous","Inventive","Sociable"], description: "The Monkey is the ninth animal in the Chinese zodiac. People born in Monkey years are commonly described as clever, curious, and playful. The Monkey is associated with intelligence and adaptability." },
+  { name: "Rooster", years: [1945,1957,1969,1981,1993,2005,2017,2029], element: "varies", traits: ["Observant","Hardworking","Courageous","Confident","Frank"], description: "The Rooster is the tenth animal in the Chinese zodiac. People born in Rooster years are commonly described as observant, hardworking, and confident. The Rooster is associated with precision and directness." },
+  { name: "Dog", years: [1946,1958,1970,1982,1994,2006,2018,2030], element: "varies", traits: ["Honest","Loyal","Protective","Fair","Anxious"], description: "The Dog is the eleventh animal in the Chinese zodiac. People born in Dog years are commonly described as honest, loyal, and protective. The Dog is associated with fairness and dependability." },
+  { name: "Pig", years: [1947,1959,1971,1983,1995,2007,2019,2031], element: "varies", traits: ["Diligent","Compassionate","Generous","Easy-going","Sincere"], description: "The Pig is the twelfth animal in the Chinese zodiac. People born in Pig years are commonly described as compassionate, generous, and diligent. The Pig is associated with sincerity and an easy-going nature." },
+];
+
+/* ============ DATA: Mayan Tzolkin day signs ============ */
+
+const MAYAN_DAY_SIGNS = [
+  { name: "Imix", english: "Crocodile", meaning: "Imix is the first day sign of the Tzolkin. It is associated with nurturing energy, originating force, and the source from which life emerges." },
+  { name: "Ik", english: "Wind", meaning: "Ik is associated with breath, spirit, and communication. It is considered the carrier of life force and ideas." },
+  { name: "Akbal", english: "Night / House", meaning: "Akbal is associated with the inner world, dreams, and the temple of the self. It represents darkness as the source of creation." },
+  { name: "Kan", english: "Lizard / Seed", meaning: "Kan is associated with potential energy, growth, and sexuality. It represents the seed waiting to germinate." },
+  { name: "Chicchan", english: "Serpent", meaning: "Chicchan is associated with life force, instinct, and the kundalini energy of the nervous system." },
+  { name: "Cimi", english: "Death", meaning: "Cimi is associated with transformation, surrender, and equanimity with endings. It does not represent physical death but rather change." },
+  { name: "Manik", english: "Deer / Hand", meaning: "Manik is associated with tool use, healing, and the right touch. It represents sovereign stewardship of one's domain." },
+  { name: "Lamat", english: "Rabbit / Star", meaning: "Lamat is associated with abundance, multiplication, and harmony with natural cycles." },
+  { name: "Muluc", english: "Moon / Water", meaning: "Muluc is associated with emotional flow, the waters of feeling, and the payment of debts in the broad sense." },
+  { name: "Oc", english: "Dog", meaning: "Oc is associated with loyalty, heart-centered guidance, and faithful companionship on the path." },
+  { name: "Chuen", english: "Monkey", meaning: "Chuen is associated with play, artistry, and the weaving of the world through curiosity." },
+  { name: "Eb", english: "Road / Path", meaning: "Eb is associated with the path of humanity, the open road, and receptivity to the journey as it unfolds." },
+  { name: "Ben", english: "Reed", meaning: "Ben is associated with the pillar of self, authority rooted in place, and the planted staff." },
+  { name: "Ix", english: "Jaguar", meaning: "Ix is associated with magic, shamanic power, and the hidden knowledge of the wild." },
+  { name: "Men", english: "Eagle", meaning: "Men is associated with vision, perspective, and the overview that sees the larger pattern." },
+  { name: "Cib", english: "Vulture", meaning: "Cib is associated with discernment, purification, and the wisdom of the ancestors." },
+  { name: "Caban", english: "Earth / Movement", meaning: "Caban is associated with synchronization with natural time and navigation by inner knowing." },
+  { name: "Etznab", english: "Flint / Mirror", meaning: "Etznab is associated with truth-telling, the cut that severs illusion, and the mirror of relationship." },
+  { name: "Cauac", english: "Storm", meaning: "Cauac is associated with catharsis through chaos, transformation, and the thunderbeing." },
+  { name: "Ahau", english: "Lord / Sun", meaning: "Ahau is the twentieth and final day sign. It is associated with mastery, completion, and the fully realized self." },
+];
+
+/* ============ DATA: Celtic Tree Zodiac ============ */
+
+const CELTIC_TREES = [
+  { name: "Birch", startDate: [12, 24], endDate: [1, 20], traits: ["Driven","Ambitious","Resilient","Pioneering"], description: "Birch is the first tree of the Celtic zodiac. It is associated with new beginnings, purification, and the energy of starting fresh. People born under Birch are commonly described as motivated and natural leaders." },
+  { name: "Rowan", startDate: [1, 21], endDate: [2, 17], traits: ["Idealistic","Independent","Visionary"], description: "Rowan is associated with protection and foresight. People born under Rowan are commonly described as principled and original thinkers." },
+  { name: "Ash", startDate: [2, 18], endDate: [3, 17], traits: ["Imaginative","Empathetic","Free-thinking"], description: "Ash is associated with the world tree and the connection between realms. People born under Ash are commonly described as introspective and creative." },
+  { name: "Alder", startDate: [3, 18], endDate: [4, 14], traits: ["Confident","Courageous","Foundation-building"], description: "Alder is associated with resilience and the bridging of water and land. People born under Alder are commonly described as brave and self-confident." },
+  { name: "Willow", startDate: [4, 15], endDate: [5, 12], traits: ["Intuitive","Perceptive","Cyclical"], description: "Willow is associated with the moon, water, and the rhythms of feeling. People born under Willow are commonly described as empathetic and cyclic in their creativity." },
+  { name: "Hawthorn", startDate: [5, 13], endDate: [6, 9], traits: ["Adaptable","Multifaceted","Perceptive"], description: "Hawthorn is associated with the boundary between inner and outer worlds. People born under Hawthorn are commonly described as complex and creative." },
+  { name: "Oak", startDate: [6, 10], endDate: [7, 7], traits: ["Strong","Protective","Generous"], description: "Oak is associated with endurance, hospitality, and the role of the forest's central tree. People born under Oak are commonly described as robust and dependable." },
+  { name: "Holly", startDate: [7, 8], endDate: [8, 4], traits: ["Confident","Regal","Protective"], description: "Holly is associated with the dark half of the year, protection, and challenge. People born under Holly are commonly described as capable, principled, and formidable." },
+  { name: "Hazel", startDate: [8, 5], endDate: [9, 1], traits: ["Analytical","Knowledgeable","Organized"], description: "Hazel is associated with wisdom, intuition, and the well of knowledge. People born under Hazel are commonly described as studious, perceptive, and detail-oriented." },
+  { name: "Vine", startDate: [9, 2], endDate: [9, 29], traits: ["Expressive","Sociable","Intuitive"], description: "Vine is associated with abundance, pleasure, and the harvest. People born under Vine are commonly described as expressive and emotionally aware." },
+  { name: "Ivy", startDate: [9, 30], endDate: [10, 27], traits: ["Resilient","Tenacious","Climbing"], description: "Ivy is associated with endurance through difficulty and the binding of opposites. People born under Ivy are commonly described as determined and quietly strong." },
+  { name: "Reed", startDate: [10, 28], endDate: [11, 24], traits: ["Searching","Principled","Direct"], description: "Reed is associated with inquiry, direction, and the cutting away of excess. People born under Reed are commonly described as investigative and direct." },
+  { name: "Elder", startDate: [11, 25], endDate: [12, 23], traits: ["Philosophical","Freedom-seeking","Transitional"], description: "Elder is associated with endings, transformation, and the threshold between cycles. People born under Elder are commonly described as thoughtful, free-thinking, and self-aware." },
+];
+
+/* ============ DATA: Tarot Major Arcana ============ */
+
+const TAROT_CARDS = [
+  { number: 1, name: "The Magician", meaning: "Manifestation, resourcefulness, and the will to act." },
+  { number: 2, name: "The High Priestess", meaning: "Intuition, mystery, and the unconscious mind." },
+  { number: 3, name: "The Empress", meaning: "Abundance, nurturing, and creative fertility." },
+  { number: 4, name: "The Emperor", meaning: "Authority, structure, and stable foundations." },
+  { number: 5, name: "The Hierophant", meaning: "Tradition, convention, and spiritual instruction." },
+  { number: 6, name: "The Lovers", meaning: "Choice, values, and meaningful relationship." },
+  { number: 7, name: "The Chariot", meaning: "Determination, control, and victory through focus." },
+  { number: 8, name: "Strength", meaning: "Inner strength, patience, and gentle authority." },
+  { number: 9, name: "The Hermit", meaning: "Introspection, soul-searching, and inner light." },
+  { number: 10, name: "Wheel of Fortune", meaning: "Cycles, change, and the turning of fate." },
+  { number: 11, name: "Justice", meaning: "Fairness, truth, and the law of cause and effect." },
+  { number: 12, name: "The Hanged Man", meaning: "Surrender, perspective, and voluntary pause." },
+  { number: 13, name: "Death", meaning: "Endings, transformation, and necessary change." },
+  { number: 14, name: "Temperance", meaning: "Balance, moderation, and the blending of opposites." },
+  { number: 15, name: "The Devil", meaning: "Attachment, bondage, and material entanglement." },
+  { number: 16, name: "The Tower", meaning: "Sudden upheaval, revelation, and the breaking of false structures." },
+  { number: 17, name: "The Star", meaning: "Hope, inspiration, and renewal after loss." },
+  { number: 18, name: "The Moon", meaning: "Illusion, dreams, and the subconscious." },
+  { number: 19, name: "The Sun", meaning: "Joy, vitality, and clear success." },
+  { number: 20, name: "Judgement", meaning: "Reckoning, absolution, and awakening." },
+  { number: 21, name: "The World", meaning: "Completion, integration, and the close of a cycle." },
+  { number: 22, name: "The Fool", meaning: "Beginnings, innocence, and the leap into the unknown." },
+];
+
+/* ============ DATA: Western elements (detailed) ============ */
+
+const ELEMENTS = {
+  Fire: { qualities: "Hot and Dry", direction: "South", season: "Summer", timeOfDay: "Noon", signs: ["Aries","Leo","Sagittarius"], personality: ["Active","Passionate","Spontaneous","Dynamic","Enthusiastic"], body: "Energy and circulatory system", colors: ["Red","Orange","Yellow"], description: "Fire is the element of action, transformation, and creative energy. In classical elemental theory it is hot and dry — qualities associated with rapid change and outward motion. Fire signs are typically described as passionate, expressive, and quick to act, with strong drives toward initiation and visibility." },
+  Earth: { qualities: "Cold and Dry", direction: "North", season: "Winter (in traditional European associations)", timeOfDay: "Midnight", signs: ["Taurus","Virgo","Capricorn"], personality: ["Practical","Grounded","Patient","Reliable","Methodical"], body: "Bones, skin, and structural system", colors: ["Brown","Green","Black"], description: "Earth is the element of stability, material form, and slow accumulation. In classical elemental theory it is cold and dry — qualities associated with preservation and solidity. Earth signs are typically described as grounded, methodical, and oriented toward tangible results, with strong drives toward security and craft." },
+  Air: { qualities: "Hot and Wet", direction: "East", season: "Spring", timeOfDay: "Dawn", signs: ["Gemini","Libra","Aquarius"], personality: ["Intellectual","Sociable","Curious","Communicative","Detached"], body: "Nervous system and respiratory system", colors: ["Yellow","Light Blue","White"], description: "Air is the element of intellect, communication, and social connection. In classical elemental theory it is hot and wet — qualities associated with movement, connection, and diffusion. Air signs are typically described as curious, sociable, and oriented toward ideas, with strong drives toward articulation and relationship." },
+  Water: { qualities: "Cold and Wet", direction: "West", season: "Autumn", timeOfDay: "Dusk", signs: ["Cancer","Scorpio","Pisces"], personality: ["Emotional","Intuitive","Empathetic","Receptive","Perceptive"], body: "Lymphatic system and bodily fluids", colors: ["Blue","Sea Green","Silver"], description: "Water is the element of emotion, intuition, and the inner life. In classical elemental theory it is cold and wet — qualities associated with receptivity, fluidity, and depth. Water signs are typically described as sensitive, perceptive, and oriented toward emotional truth, with strong drives toward bonding and protection." },
+};
+
+/* ============ DATA: Modalities, polarities, planets, Chinese elements ============ */
+
+const MODALITIES = {
+  Cardinal: { description: "Cardinal signs initiate the seasons. They are associated with action, leadership, and the start of new projects. Each cardinal sign marks the beginning of a season in the Northern Hemisphere (Aries in spring, Cancer in summer, Libra in autumn, Capricorn in winter).", signs: ["Aries","Cancer","Libra","Capricorn"] },
+  Fixed: { description: "Fixed signs stabilize the seasons. They are associated with consistency, determination, and the consolidation of what was initiated. Each fixed sign falls in the middle of a season in the Northern Hemisphere (Taurus in mid-spring, Leo in mid-summer, Scorpio in mid-autumn, Aquarius in mid-winter).", signs: ["Taurus","Leo","Scorpio","Aquarius"] },
+  Mutable: { description: "Mutable signs transition between seasons. They are associated with adaptability, flexibility, and the closing of one cycle to prepare for the next. Each mutable sign falls at the end of a season in the Northern Hemisphere (Gemini in late spring, Virgo in late summer, Sagittarius in late autumn, Pisces in late winter).", signs: ["Gemini","Virgo","Sagittarius","Pisces"] },
+};
+
+const POLARITIES = {
+  Yang: { description: "Yang polarity (also called positive or masculine in traditional texts). Associated with active, outward, and expressive energy. Yang signs tend to be more extroverted in their expression. Yang signs alternate with Yin signs across the zodiac, starting with Aries.", signs: ["Aries","Gemini","Leo","Libra","Sagittarius","Aquarius"] },
+  Yin: { description: "Yin polarity (also called negative or feminine in traditional texts). Associated with receptive, inward, and absorbing energy. Yin signs tend to be more introverted in their expression. Yin signs alternate with Yang signs across the zodiac, starting with Taurus.", signs: ["Taurus","Cancer","Virgo","Scorpio","Capricorn","Pisces"] },
+};
+
+const PLANETS = {
+  Sun: { description: "The Sun represents the core self, vitality, and conscious identity. In astrology it signifies who you are at your center — the engine of self-expression and life force. Associated with the heart, the spine, and the daylight hours.", rules: "Leo" },
+  Moon: { description: "The Moon represents emotion, instinct, memory, and habits. In astrology it signifies your inner emotional life and your automatic responses. Associated with the stomach, the breasts, and the body's fluid cycles.", rules: "Cancer" },
+  Mercury: { description: "Mercury represents communication, intellect, and movement. In astrology it signifies how you think, learn, and exchange information. Associated with the nervous system, the hands, and the lungs.", rules: "Gemini and Virgo" },
+  Venus: { description: "Venus represents love, beauty, value, and attraction. In astrology it signifies what you find desirable and how you relate. Associated with the kidneys, the throat, and the lower back.", rules: "Taurus and Libra" },
+  Mars: { description: "Mars represents action, will, desire, and assertiveness. In astrology it signifies how you pursue what you want and how you handle conflict. Associated with the muscles, the blood, and the head.", rules: "Aries (and traditionally Scorpio)" },
+  Jupiter: { description: "Jupiter represents expansion, wisdom, luck, and meaning. In astrology it signifies where you seek growth and how you find significance. Associated with the liver, the hips, and the thighs.", rules: "Sagittarius (and traditionally Pisces)" },
+  Saturn: { description: "Saturn represents structure, time, responsibility, and limitation. In astrology it signifies what you must master through effort and where you face your hardest lessons. Associated with the bones, the knees, and the skin.", rules: "Capricorn (and traditionally Aquarius)" },
+  Uranus: { description: "Uranus represents revolution, originality, sudden change, and the unexpected. In astrology it signifies where you break free of convention and where you innovate. Associated with the ankles, the circulatory system, and the nervous system.", rules: "Aquarius (modern ruler)" },
+  Neptune: { description: "Neptune represents dreams, dissolution, the transcendent, and the imaginary. In astrology it signifies where you seek to merge with something larger than yourself. Associated with the feet, the lymphatic system, and the glands.", rules: "Pisces (modern ruler)" },
+  Pluto: { description: "Pluto represents transformation, power, the underworld, and what must die to be reborn. In astrology it signifies where you encounter irreversible change. Associated with the reproductive system, the excretory system, and the cells.", rules: "Scorpio (modern ruler)" },
+};
+
+const CHINESE_ELEMENTS_INFO = {
+  Wood: { description: "Wood is associated with growth, expansion, creativity, and vitality. In Chinese philosophy it corresponds to spring and to the energy of new beginnings pushing outward. People with a Wood-element birth year are commonly described as generous, ambitious, and eager to initiate.", season: "Spring", color: "Green" },
+  Fire: { description: "Fire is associated with passion, energy, transformation, and dynamism. In Chinese philosophy it corresponds to summer and to the upward, radiant energy of fullness. People with a Fire-element birth year are commonly described as expressive, decisive, and quick-moving.", season: "Summer", color: "Red" },
+  Earth: { description: "Earth is associated with stability, nourishment, patience, and grounding. In Chinese philosophy it corresponds to late summer (or the transition between seasons) and to the energy of balance and harvest. People with an Earth-element birth year are commonly described as reliable, steady, and supportive.", season: "Late Summer", color: "Yellow" },
+  Metal: { description: "Metal is associated with structure, precision, rigidity, and refinement. In Chinese philosophy it corresponds to autumn and to the energy of distilling and letting go. People with a Metal-element birth year are commonly described as disciplined, determined, and principled.", season: "Autumn", color: "White" },
+  Water: { description: "Water is associated with wisdom, intuition, adaptability, and stillness. In Chinese philosophy it corresponds to winter and to the energy of storage and quiet potency. People with a Water-element birth year are commonly described as observant, flexible, and reflective.", season: "Winter", color: "Black" },
+};
+
+/* ============ UTILITY FUNCTIONS ============ */
+
+function isLeapYear(year) {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+function getWesternZodiac(month, day) {
+  for (const sign of ZODIAC_SIGNS) {
+    const [startMonth, startDay] = sign.startDate;
+    const [endMonth, endDay] = sign.endDate;
+    if (startMonth === endMonth) {
+      if (month === startMonth && day >= startDay && day <= endDay) return sign;
+    } else {
+      if ((month === startMonth && day >= startDay) || (month === endMonth && day <= endDay)) {
+        return sign;
+      }
+    }
+  }
+  return ZODIAC_SIGNS[0];
+}
+
+function getChineseZodiac(year) {
+  const animalIndex = (((year - 4) % 12) + 12) % 12;
+  return CHINESE_ANIMALS[animalIndex];
+}
+
+function getChineseElement(year) {
+  const elements = ["Wood","Fire","Earth","Metal","Water"];
+  const index = Math.floor((((year - 4) % 10) + 10) % 10 / 2);
+  return elements[index];
+}
+
+function reduceWithMasters(n) {
+  let s = n;
+  while (s > 33 && s > 9) {
+    s = String(s).split("").reduce((acc, c) => acc + Number(c), 0);
+  }
+  if (s === 11 || s === 22 || s === 33) return s;
+  while (s > 9) {
+    s = String(s).split("").reduce((acc, c) => acc + Number(c), 0);
+  }
+  return s;
+}
+
+function getLifePathNumber(year, month, day) {
+  const digits = `${year}${String(month).padStart(2, "0")}${String(day).padStart(2, "0")}`;
+  let sum = 0;
+  for (const ch of digits) sum += Number(ch);
+  while (sum > 33 && sum > 9) {
+    sum = String(sum).split("").reduce((acc, c) => acc + Number(c), 0);
+  }
+  if (sum === 11 || sum === 22 || sum === 33) return sum;
+  while (sum > 9) {
+    sum = String(sum).split("").reduce((acc, c) => acc + Number(c), 0);
+  }
+  return sum;
+}
+
+function getLifePathName(n) {
+  const map = {
+    1: { name: "The Independent", description: "Life Path 1 is associated with independence and leadership. People with this number are often described as self-reliant and motivated to initiate projects." },
+    2: { name: "The Cooperative", description: "Life Path 2 is associated with partnership and cooperation. People with this number are often described as supportive, diplomatic, and attentive to relationships." },
+    3: { name: "The Expressive", description: "Life Path 3 is associated with expression and communication. People with this number are often described as sociable, artistic, and verbally expressive." },
+    4: { name: "The Practical", description: "Life Path 4 is associated with structure and discipline. People with this number are often described as practical, methodical, and focused on stability." },
+    5: { name: "The Adaptive", description: "Life Path 5 is associated with change and variety. People with this number are often described as curious, adaptable, and drawn to new experiences." },
+    6: { name: "The Responsible", description: "Life Path 6 is associated with responsibility and care. People with this number are often described as nurturing, dependable, and community-oriented." },
+    7: { name: "The Analytical", description: "Life Path 7 is associated with analysis and introspection. People with this number are often described as thoughtful, observant, and drawn to study." },
+    8: { name: "The Achiever", description: "Life Path 8 is associated with ambition and organization. People with this number are often described as decisive, business-minded, and goal-oriented." },
+    9: { name: "The Humanitarian", description: "Life Path 9 is associated with compassion and idealism. People with this number are often described as humanitarian, generous, and broad-minded." },
+    11: { name: "The Intuitive", description: "Life Path 11 is a master number associated with intuition and inspiration. People with this number are often described as sensitive, visionary, and idealistic." },
+    22: { name: "The Master Builder", description: "Life Path 22 is a master number associated with large-scale planning and practical vision. People with this number are often described as capable of turning ambitious ideas into tangible results." },
+    33: { name: "The Master Teacher", description: "Life Path 33 is a master number associated with compassionate service and teaching. People with this number are often described as nurturing, principled, and focused on the well-being of others." },
+  };
+  const entry = map[n];
+  return entry ? `${entry.name} — ${entry.description}` : "";
+}
+
+function getWeekdayName(weekday) {
+  const names = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  return names[weekday] ?? "";
+}
+
+function getWeekdaySymbolism(weekday) {
+  const map = {
+    0: "Named after the Sun. Traditionally associated with vitality and outward-facing energy.",
+    1: "Named after the Moon. Traditionally associated with intuition and emotional sensitivity.",
+    2: "Named after Tiw, the Norse god of combat. Traditionally associated with energy and direct action.",
+    3: "Named after Woden, the Norse god of wisdom. Traditionally associated with curiosity and communication.",
+    4: "Named after Thor, the Norse god of thunder. Traditionally associated with generosity and expansiveness.",
+    5: "Named after Frigg, the Norse goddess of love. Traditionally associated with affection and partnership.",
+    6: "Named after Saturn. Traditionally associated with patience and structure.",
+  };
+  return map[weekday] ?? "";
+}
+
+function toJulianDayNumber(year, month, day) {
+  const a = Math.floor((14 - month) / 12);
+  const y = year + 4800 - a;
+  const m = month + 12 * a - 3;
+  return day + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
+}
+
+function getMayanDaySign(year, month, day) {
+  const jdn = toJulianDayNumber(year, month, day);
+  const CORRELATION = 584283;
+  const signIndex1 = (((((jdn - CORRELATION - 1) % 20) + 20) % 20) + 1);
+  const number = (((((jdn - CORRELATION + 3) % 13) + 13) % 13) + 1);
+  const sign = MAYAN_DAY_SIGNS[signIndex1 - 1];
+  return { number, name: sign.name, english: sign.english, meaning: sign.meaning };
+}
+
+function dateInRange(month, day, startMonth, startDay, endMonth, endDay) {
+  if (startMonth === endMonth) {
+    return month === startMonth && day >= startDay && day <= endDay;
+  }
+  if (startMonth < endMonth) {
+    if (month === startMonth && day >= startDay) return true;
+    if (month === endMonth && day <= endDay) return true;
+    if (month > startMonth && month < endMonth) return true;
+    return false;
+  }
+  if (month === startMonth && day >= startDay) return true;
+  if (month === endMonth && day <= endDay) return true;
+  return false;
+}
+
+function getCelticTree(month, day) {
+  for (const tree of CELTIC_TREES) {
+    const [startMonth, startDay] = tree.startDate;
+    const [endMonth, endDay] = tree.endDate;
+    if (dateInRange(month, day, startMonth, startDay, endMonth, endDay)) return tree;
+  }
+  return CELTIC_TREES[0];
+}
+
+function getTarotBirthCard(month, day) {
+  let sum = month + day;
+  while (sum > 22) {
+    sum = String(sum).split("").reduce((acc, c) => acc + Number(c), 0);
+  }
+  return TAROT_CARDS.find((c) => c.number === sum) || TAROT_CARDS[0];
+}
+
+function getDayOfSign(date, sign) {
+  const [startMonth, startDay] = sign.startDate;
+  const [endMonth] = sign.endDate;
+  const year = date.getFullYear();
+  const msPerDay = 24 * 60 * 60 * 1000;
+  let signStart;
+  if (startMonth > endMonth) {
+    if (date.getMonth() + 1 === startMonth) {
+      signStart = new Date(year, startMonth - 1, startDay, 12);
+    } else {
+      signStart = new Date(year - 1, startMonth - 1, startDay, 12);
+    }
+  } else {
+    signStart = new Date(year, startMonth - 1, startDay, 12);
+  }
+  return Math.floor((date.getTime() - signStart.getTime()) / msPerDay) + 1;
+}
+
+function getDayOfYear(date) {
+  const start = new Date(date.getFullYear(), 0, 0);
+  const msPerDay = 24 * 60 * 60 * 1000;
+  return Math.floor((date.getTime() - start.getTime()) / msPerDay);
+}
+
+function getNextHalfBirthday(birthday, today) {
+  const birthMonth = birthday.getMonth();
+  const birthDay = birthday.getDate();
+  const halfMonth = (birthMonth + 6) % 12;
+  const todayNorm = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const lastDayThis = new Date(today.getFullYear(), halfMonth + 1, 0).getDate();
+  let halfDate = new Date(today.getFullYear(), halfMonth, Math.min(birthDay, lastDayThis));
+  if (halfDate < todayNorm) {
+    const lastDayNext = new Date(today.getFullYear() + 1, halfMonth + 1, 0).getDate();
+    halfDate = new Date(today.getFullYear() + 1, halfMonth, Math.min(birthDay, lastDayNext));
+  }
+  return halfDate;
+}
+
+function getGoldenBirthday(birthday, today) {
+  const goldenYear = birthday.getFullYear() + birthday.getDate();
+  const currentYear = today.getFullYear();
+  if (goldenYear < currentYear) {
+    return { year: goldenYear, status: "past", yearsFromNow: currentYear - goldenYear };
+  }
+  if (goldenYear === currentYear) {
+    return { year: goldenYear, status: "current", yearsFromNow: 0 };
+  }
+  return { year: goldenYear, status: "future", yearsFromNow: goldenYear - currentYear };
+}
+
+function ordinal(n) {
+  const lastTwo = n % 100;
+  const lastOne = n % 10;
+  if (lastTwo >= 11 && lastTwo <= 13) return `${n}th`;
+  if (lastOne === 1) return `${n}st`;
+  if (lastOne === 2) return `${n}nd`;
+  if (lastOne === 3) return `${n}rd`;
+  return `${n}th`;
+}
+
+function formatShortDate(date) {
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  return `${months[date.getMonth()]} ${date.getDate()}`;
+}
+
+function formatTreeDateRange(start, end) {
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `${months[start[0] - 1]} ${start[1]} – ${months[end[0] - 1]} ${end[1]}`;
+}
+
+function getPersonalYearNumber(birthMonth, birthDay, currentYear) {
+  const yearDigits = String(currentYear).split("").reduce((acc, c) => acc + Number(c), 0);
+  return reduceWithMasters(birthMonth + birthDay + yearDigits);
+}
+
+function getPersonalYearMeaning(n) {
+  const map = {
+    1: { name: "New Beginnings", description: "A year for starting fresh projects, planting seeds, and taking initiative. Decisions made this year shape the next nine-year cycle." },
+    2: { name: "Patience & Partnership", description: "A year of slower development, relationships, and receptive work. Foundations are reinforced rather than newly built." },
+    3: { name: "Creativity & Expression", description: "A year of social expansion, communication, and artistic output. Often marked by increased visibility and lighter moods." },
+    4: { name: "Hard Work & Foundation", description: "A year of discipline, structure, and focused effort. Practical matters take priority over spontaneity." },
+    5: { name: "Change & Freedom", description: "A year of opportunity, movement, and unexpected shifts. Risks taken this year tend to open new doors." },
+    6: { name: "Responsibility & Home", description: "A year focused on family, service, and the maintenance of relationships. Caretaking and repair are common themes." },
+    7: { name: "Reflection & Inner Work", description: "A year of introspection, study, and spiritual or intellectual development. External activity tends to slow down." },
+    8: { name: "Power & Achievement", description: "A year of material recognition, ambition realized, and the harvest of prior effort. Financial and career matters often peak." },
+    9: { name: "Completion & Release", description: "A year of endings, forgiveness, and clearing space for the next cycle. Loose ends resolve themselves." },
+    11: { name: "Master Year of Inspiration", description: "A master year of heightened intuition and the call to inspire others. Often accompanied by nervous energy and vivid dreams." },
+    22: { name: "Master Year of Large-Scale Building", description: "A master year when ambitions take on a scope beyond the personal. Practical vision meets long-term planning." },
+    33: { name: "Master Year of Compassionate Service", description: "A master year focused on the well-being of others at scale. Rare and demanding." },
+  };
+  return map[n] || { name: "", description: "" };
+}
+
+function getBirthDayNumber(day) {
+  return reduceWithMasters(day);
+}
+
+function getBirthDayMeaning(n) {
+  const map = {
+    1: { name: "The Initiator", description: "Natural leadership and independence. A tendency to initiate and self-start, regardless of outer circumstances." },
+    2: { name: "The Diplomat", description: "Natural diplomacy and partnership skill. An intuitive feel for cooperation and the needs of others." },
+    3: { name: "The Communicator", description: "Natural expressiveness and creativity. A gift for words, social ease, and the lighter touch." },
+    4: { name: "The Organizer", description: "Natural organization and discipline. A practical, methodical approach to most situations." },
+    5: { name: "The Adventurer", description: "Natural adaptability and curiosity. Drawn to variety, change, and freedom throughout life." },
+    6: { name: "The Nurturer", description: "Natural nurturing and responsibility. A caretaker instinct that surfaces in family, work, and community." },
+    7: { name: "The Analyst", description: "Natural analysis and introspection. Drawn to study, inquiry, and the pursuit of depth over breadth." },
+    8: { name: "The Executive", description: "Natural ambition and executive ability. Money and power matters tend to come naturally." },
+    9: { name: "The Humanitarian", description: "Natural compassion and idealism. Drawn to humanitarian and broad-minded work across the lifespan." },
+    11: { name: "The Illuminated", description: "Master number of intuitive inspiration. A heightened sensitivity to insight that operates throughout life." },
+    22: { name: "The Master Builder", description: "Master number of practical vision. The ability to manifest large-scale plans, available across the whole life." },
+  };
+  return map[n] || { name: "", description: "" };
+}
+
+function getPlanetaryLifePeriod(age) {
+  if (age < 4) return { planet: "Moon", ageRange: "0–4", description: "Early childhood, ruled by the Moon. Associated with physical growth, attachment, and the formation of basic emotional patterns." };
+  if (age < 14) return { planet: "Mercury", ageRange: "4–14", description: "Childhood and education, ruled by Mercury. Associated with learning, language, curiosity, and the rapid acquisition of skills." };
+  if (age < 22) return { planet: "Venus", ageRange: "14–22", description: "Adolescence and early adulthood, ruled by Venus. Associated with the development of taste, affection, social identity, and aesthetic sense." };
+  if (age < 41) return { planet: "Sun", ageRange: "22–41", description: "Prime adulthood, ruled by the Sun. Associated with self-expression, vitality, career establishment, and the development of a public identity." };
+  if (age < 56) return { planet: "Mars", ageRange: "41–56", description: "Middle adulthood, ruled by Mars. Associated with sustained ambition, directed action, and the consolidation of will." };
+  if (age < 68) return { planet: "Jupiter", ageRange: "56–68", description: "Maturity, ruled by Jupiter. Associated with the broadening of perspective, mentorship, and the integration of accumulated wisdom." };
+  return { planet: "Saturn", ageRange: "68+", description: "Late life, ruled by Saturn. Associated with responsibility, completion, and the settling of accounts from earlier decades." };
+}
+
+function getJupiterReturns(birthYear, currentAge) {
+  const returnAges = [12, 24, 36, 48, 60, 72, 84];
+  let last, next;
+  for (const age of returnAges) {
+    if (age <= currentAge) {
+      last = { age, year: birthYear + age };
+    } else if (!next) {
+      next = { age, year: birthYear + age };
+    }
+  }
+  if (!next) {
+    const fallbackAge = returnAges[returnAges.length - 1];
+    next = { age: fallbackAge, year: birthYear + fallbackAge };
+  }
+  return { last, next };
+}
+
+function getSaturnReturns(birthYear, currentAge) {
+  const returnAges = [29, 58, 87];
+  let last, next;
+  for (const age of returnAges) {
+    if (age <= currentAge) {
+      last = { age, year: birthYear + age };
+    } else if (!next) {
+      next = { age, year: birthYear + age };
+    }
+  }
+  if (!next) {
+    const fallbackAge = returnAges[returnAges.length - 1];
+    next = { age: fallbackAge, year: birthYear + fallbackAge };
+  }
+  return { last, next };
+}
+
+function getBirthdayInfo(date) {
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  const year = date.getFullYear();
+
+  const westernSign = getWesternZodiac(month, day);
+  const chineseAnimal = getChineseZodiac(year);
+  const chineseElement = getChineseElement(year);
+  const lifePathNumber = getLifePathNumber(year, month, day);
+  const lifePathName = getLifePathName(lifePathNumber);
+  const weekday = date.getDay();
+  const weekdayName = getWeekdayName(weekday);
+  const weekdaySymbolism = getWeekdaySymbolism(weekday);
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const birth = new Date(year, month - 1, day);
+  let age = today.getFullYear() - year;
+  const hadBirthdayThisYear =
+    today.getMonth() > month - 1 ||
+    (today.getMonth() === month - 1 && today.getDate() >= day);
+  if (!hadBirthdayThisYear) age -= 1;
+  if (age < 0) age = 0;
+
+  const msPerDay = 24 * 60 * 60 * 1000;
+  const daysOld = Math.floor((today.getTime() - birth.getTime()) / msPerDay);
+
+  let nextBirthday = new Date(today.getFullYear(), month - 1, day);
+  if (nextBirthday < today) {
+    nextBirthday = new Date(today.getFullYear() + 1, month - 1, day);
+  }
+  const daysUntilNextBirthday = Math.ceil((nextBirthday.getTime() - today.getTime()) / msPerDay);
+
+  let season;
+  if (month === 12 || month === 1 || month === 2) {
+    season = { name: "Winter", description: "Winter in the Northern Hemisphere covers December through February. Traditionally associated with introspection and stillness." };
+  } else if (month >= 3 && month <= 5) {
+    season = { name: "Spring", description: "Spring in the Northern Hemisphere covers March through May. Traditionally associated with renewal and growth." };
+  } else if (month >= 6 && month <= 8) {
+    season = { name: "Summer", description: "Summer in the Northern Hemisphere covers June through August. Traditionally associated with warmth and outward activity." };
+  } else {
+    season = { name: "Autumn", description: "Autumn in the Northern Hemisphere covers September through November. Traditionally associated with harvest and reflection." };
+  }
+
+  const birthstoneNames = ["Garnet","Amethyst","Aquamarine","Diamond","Emerald","Pearl / Alexandrite","Ruby","Peridot","Sapphire","Opal / Tourmaline","Citrine / Topaz","Turquoise / Zircon"];
+  const birthstoneMeanings = ["Protection, friendship, and trust","Clarity of mind and inner peace","Courage, calm, and clear communication","Eternal love and unbreakable will","Rebirth, fertility, and foresight","Purity, integrity, and the balance of two selves","Passion, vitality, and protection","Strength and the power to heal relationships","Wisdom, loyalty, and mental focus","Hope, creativity, and originality","Warmth, abundance, and clear intention","Good fortune, protection, and serenity"];
+  const birthFlowerNames = ["Carnation","Violet","Daffodil","Daisy","Lily of the Valley","Rose","Larkspur","Gladiolus","Aster","Marigold","Chrysanthemum","Narcissus / Holly"];
+  const birthFlowerMeanings = ["Fascination and the bonds of love","Loyalty, modesty, and watchfulness","Rebirth and the courage of new beginnings","Innocence, purity, and loyal love","Sweetness, humility, and the return of happiness","Love in all its stages and shades","Lightness, levity, and an open heart","Strength of character and moral integrity","Patience, elegance, and daintiness in love","Warmth, fierce affection, and the turning of the year","Honesty, friendship, and long life","Hope, modesty, and the protection of the dark months"];
+  const birthstoneLookup = month - 1;
+  const birthstone = { name: birthstoneNames[birthstoneLookup], meaning: birthstoneMeanings[birthstoneLookup] };
+  const birthFlower = { name: birthFlowerNames[birthstoneLookup], meaning: birthFlowerMeanings[birthstoneLookup] };
+
+  const dayOfSign = getDayOfSign(date, westernSign);
+  const decan = Math.floor((dayOfSign - 1) / 10) + 1;
+  const decanRuler = westernSign.decanRulers[decan - 1];
+  const polarity = westernSign.polarity;
+  const naturalHouse = westernSign.naturalHouse;
+  const oppositeSign = westernSign.oppositeSign;
+  const bodyPart = westernSign.bodyPart;
+  const luckyDay = westernSign.luckyDay;
+  const sunLongitude = westernSign.startLongitude + (dayOfSign - 1);
+
+  const mayanDaySign = getMayanDaySign(year, month, day);
+  const celticTree = getCelticTree(month, day);
+  const tarotCard = getTarotBirthCard(month, day);
+
+  const dayOfYear = getDayOfYear(date);
+  const daysInYear = isLeapYear(year) ? 366 : 365;
+  const daysRemainingInYear = daysInYear - dayOfYear;
+
+  const halfBirthday = getNextHalfBirthday(date, today);
+  const goldenBirthday = getGoldenBirthday(date, today);
+
+  const currentYear = today.getFullYear();
+  const personalYearNum = getPersonalYearNumber(month, day, currentYear);
+  const personalYearMeaning = getPersonalYearMeaning(personalYearNum);
+  const personalYear = { number: personalYearNum, year: currentYear, name: personalYearMeaning.name, description: personalYearMeaning.description };
+
+  const birthDayNum = getBirthDayNumber(day);
+  const birthDayMeaning = getBirthDayMeaning(birthDayNum);
+  const birthDayNumber = { number: birthDayNum, name: birthDayMeaning.name, description: birthDayMeaning.description };
+
+  const planetaryPeriod = getPlanetaryLifePeriod(age);
+  const jupiterReturn = getJupiterReturns(year, age);
+  const saturnReturn = getSaturnReturns(year, age);
+
+  return {
+    date, westernSign, chineseAnimal, chineseElement,
+    lifePathNumber, lifePathName, weekday: weekdayName, weekdaySymbolism,
+    age, daysUntilNextBirthday, daysOld, season, birthstone, birthFlower,
+    dayOfSign, decan, decanRuler, polarity, naturalHouse, oppositeSign,
+    bodyPart, luckyDay, sunLongitude, mayanDaySign, celticTree, tarotCard,
+    dayOfYear, daysRemainingInYear, halfBirthday, goldenBirthday,
+    personalYear, birthDayNumber, planetaryPeriod, jupiterReturn, saturnReturn,
+  };
+}
+
+function formatLongDate(date) {
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+}
+
+/* ============ HELPERS ============ */
+
+function formatDateRange(start, end) {
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `${months[start[0] - 1]} ${start[1]} – ${months[end[0] - 1]} ${end[1]}`;
+}
+
+function readableOn(hex) {
+  const c = hex.replace("#", "");
+  const r = parseInt(c.substring(0, 2), 16);
+  const g = parseInt(c.substring(2, 4), 16);
+  const b = parseInt(c.substring(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.6 ? "#000000" : "#FFFFFF";
+}
+
+function Separator({ className }) {
+  return <div role="separator" className={`h-px w-full ${className || ""}`} />;
+}
+
+/* ============ COMPONENTS ============ */
+
+function HighlightedTerm({ term, color, children }) {
+  const [open, setOpen] = useState(false);
+  const [popoverPos, setPopoverPos] = useState(null);
+  const ref = useRef(null);
+  const popoverId = useMemo(
+    () => `highlighted-popover-${Math.random().toString(36).slice(2)}`,
+    []
+  );
+
+  useEffect(() => {
+    if (!open) {
+      setPopoverPos(null);
+      return;
+    }
+    if (!ref.current) return;
+
+    const updatePosition = () => {
+      if (!ref.current) return;
+      const rect = ref.current.getBoundingClientRect();
+      const mainEl = document.querySelector("main");
+      const mainRect = mainEl
+        ? mainEl.getBoundingClientRect()
+        : { left: 12, right: window.innerWidth - 12 };
+      const PADDING = 12;
+      const POPOVER_MAX_WIDTH = 28 * 16;
+      const availableWidth = mainRect.right - mainRect.left - 2 * PADDING;
+      const popoverWidth = Math.min(availableWidth, POPOVER_MAX_WIDTH);
+
+      let left = rect.left;
+      const minLeft = mainRect.left + PADDING;
+      const maxLeft = mainRect.right - PADDING - popoverWidth;
+      if (left > maxLeft) left = maxLeft;
+      if (left < minLeft) left = minLeft;
+
+      setPopoverPos({ top: rect.bottom + 8, left, width: popoverWidth });
+    };
+
+    updatePosition();
+
+    const onMouseDown = (e) => {
+      if (!ref.current) return;
+      if (ref.current.contains(e.target)) return;
+      const popoverEl = document.getElementById(popoverId);
+      if (popoverEl && popoverEl.contains(e.target)) return;
+      setOpen(false);
+    };
+    const onScroll = () => setOpen(false);
+    document.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [open, popoverId]);
+
+  const buttonStyle = {
+    color,
+    textDecoration: "underline",
+    textDecorationColor: color,
+    textDecorationThickness: "1px",
+    textUnderlineOffset: "3px",
+  };
+
+  const popoverStyle = popoverPos
+    ? {
+        position: "fixed",
+        top: `${popoverPos.top}px`,
+        left: `${popoverPos.left}px`,
+        width: `${popoverPos.width}px`,
+        zIndex: 50,
+        borderLeftWidth: "3px",
+        borderLeftColor: color,
+      }
+    : undefined;
+
+  return (
+    <span ref={ref} className="relative inline-block">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((o) => !o);
+        }}
+        className="font-medium cursor-pointer bg-transparent border-0 p-0 transition-opacity hover:opacity-70"
+        style={buttonStyle}
+      >
+        {term}
+      </button>
+      {open && popoverStyle && createPortal(
+        <div
+          id={popoverId}
+          className="bg-white border border-black/15 shadow-2xl p-4"
+          style={popoverStyle}
+        >
+          {children}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen(false);
+            }}
+            className="mt-3 block text-xs uppercase tracking-[0.2em] text-black/50 hover:text-black"
+          >
+            Close
+          </button>
+        </div>,
+        document.body
+      )}
+    </span>
+  );
+}
+
+function ElementPopoverContent({ element }) {
+  const info = ELEMENTS[element];
+  if (!info) return null;
+  return (
+    <div>
+      <p className="text-base font-semibold text-black">{element}</p>
+      <div className="mt-3 grid grid-cols-1 gap-2 text-xs text-black/70">
+        <p><span className="uppercase tracking-[0.2em] text-black/50">Qualities</span> &nbsp; {info.qualities}</p>
+        <p><span className="uppercase tracking-[0.2em] text-black/50">Direction</span> &nbsp; {info.direction}</p>
+        <p><span className="uppercase tracking-[0.2em] text-black/50">Season</span> &nbsp; {info.season}</p>
+        <p><span className="uppercase tracking-[0.2em] text-black/50">Time of day</span> &nbsp; {info.timeOfDay}</p>
+        <p><span className="uppercase tracking-[0.2em] text-black/50">Signs</span> &nbsp; {info.signs.join(", ")}</p>
+        <p><span className="uppercase tracking-[0.2em] text-black/50">Body</span> &nbsp; {info.body}</p>
+        <p><span className="uppercase tracking-[0.2em] text-black/50">Colors</span> &nbsp; {info.colors.join(", ")}</p>
+      </div>
+      <p className="mt-3 text-sm leading-relaxed text-black/80">{info.description}</p>
+    </div>
+  );
+}
+
+function ModalityPopoverContent({ modality }) {
+  const info = MODALITIES[modality];
+  if (!info) return null;
+  return (
+    <div>
+      <p className="text-base font-semibold text-black">{modality}</p>
+      <p className="mt-2 text-xs uppercase tracking-[0.2em] text-black/50">
+        Signs of this modality: {info.signs.join(", ")}
+      </p>
+      <p className="mt-3 text-sm leading-relaxed text-black/80">{info.description}</p>
+    </div>
+  );
+}
+
+function PolarityPopoverContent({ polarity }) {
+  const info = POLARITIES[polarity];
+  if (!info) return null;
+  return (
+    <div>
+      <p className="text-base font-semibold text-black">{polarity}</p>
+      <p className="mt-2 text-xs uppercase tracking-[0.2em] text-black/50">
+        Signs of this polarity: {info.signs.join(", ")}
+      </p>
+      <p className="mt-3 text-sm leading-relaxed text-black/80">{info.description}</p>
+    </div>
+  );
+}
+
+function PlanetPopoverContent({ planet }) {
+  const info = PLANETS[planet];
+  if (!info) return null;
+  return (
+    <div>
+      <p className="text-base font-semibold text-black">{planet}</p>
+      <p className="mt-2 text-xs uppercase tracking-[0.2em] text-black/50">
+        Rules: {info.rules}
+      </p>
+      <p className="mt-3 text-sm leading-relaxed text-black/80">{info.description}</p>
+    </div>
+  );
+}
+
+function ChineseElementPopoverContent({ element }) {
+  const info = CHINESE_ELEMENTS_INFO[element];
+  if (!info) return null;
+  return (
+    <div>
+      <p className="text-base font-semibold text-black">{element}</p>
+      <div className="mt-2 grid grid-cols-1 gap-2 text-xs text-black/70">
+        <p><span className="uppercase tracking-[0.2em] text-black/50">Season</span> &nbsp; {info.season}</p>
+        <p><span className="uppercase tracking-[0.2em] text-black/50">Color</span> &nbsp; {info.color}</p>
+      </div>
+      <p className="mt-3 text-sm leading-relaxed text-black/80">{info.description}</p>
+    </div>
+  );
+}
+
+function Section({ title, children }) {
+  return (
+    <section className="mt-12 first:mt-0">
+      <h3 className="mb-5 text-xs font-semibold uppercase tracking-[0.3em] text-black/60">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function ClusterDivider({ number, label }) {
+  return (
+    <div className="my-16 flex items-center gap-4">
+      <span className="font-serif text-2xl text-black/30">{number}</span>
+      <span className="text-xs font-semibold uppercase tracking-[0.4em] text-black/50">
+        {label}
+      </span>
+      <div className="flex-1 h-px bg-black/15" />
+    </div>
+  );
+}
+
+function Fact({ label, value, inline }) {
+  if (inline) {
+    return (
+      <div className="text-base text-black">
+        <span className="text-xs font-semibold uppercase tracking-[0.2em] text-black/50">
+          {label}
+        </span>{" "}
+        <span className="font-medium">{value}</span>
+      </div>
+    );
+  }
+  return (
+    <div className="border-l-2 border-black/15 pl-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-black/50">
+        {label}
+      </p>
+      <div className="mt-1 text-base font-medium text-black">{value}</div>
+    </div>
+  );
+}
+
+function Stat({ label, value }) {
+  return (
+    <div className="text-center">
+      <p className="font-serif text-4xl font-semibold leading-none text-black sm:text-5xl">
+        {value}
+      </p>
+      <p className="mt-2 text-xs font-semibold uppercase tracking-[0.2em] text-black/60">
+        {label}
+      </p>
+    </div>
+  );
+}
+
+/* ============ FORM VIEW ============ */
+
+function FormView({ dateString, setDateString, error, onSubmit }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center py-16">
+      <div className="w-full max-w-md text-center">
+        <h1
+          className="font-serif text-5xl font-semibold tracking-tight text-black sm:text-6xl"
+        >
+          Enter your
+          <br />
+          birthday.
+        </h1>
+
+        <div className="mt-12 flex flex-col items-stretch gap-3 text-left">
+          <label htmlFor="birthday" className="sr-only">
+            Your birthday
+          </label>
+          <input
+            id="birthday"
+            type="date"
+            value={dateString}
+            onChange={(e) => setDateString(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") onSubmit(); }}
+            className="h-12 rounded-none border border-black/30 bg-white px-4 text-base text-black shadow-none focus:border-black focus:outline-none"
+            min="1900-01-01"
+            max="2100-12-31"
+          />
+          {error && <p className="text-sm text-red-700">{error}</p>}
+          <button
+            type="button"
+            onClick={onSubmit}
+            className="mt-4 h-12 rounded-none bg-black text-sm font-semibold uppercase tracking-[0.25em] text-white transition-colors hover:bg-black/85"
+          >
+            Reveal
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============ INFO VIEW ============ */
+
+function InfoView({ info, formattedDate, onReset, colorName, zodiacName }) {
+  const {
+    westernSign, chineseAnimal, chineseElement, lifePathNumber, lifePathName,
+    weekday, weekdaySymbolism, age, daysUntilNextBirthday, daysOld,
+    season, birthstone, birthFlower,
+    dayOfSign, decan, decanRuler, polarity, naturalHouse, oppositeSign,
+    bodyPart, luckyDay, sunLongitude,
+    mayanDaySign, celticTree, tarotCard,
+    dayOfYear, daysRemainingInYear, halfBirthday, goldenBirthday,
+    personalYear, birthDayNumber, planetaryPeriod, jupiterReturn, saturnReturn,
+  } = info;
+
+  return (
+    <div className="content-anim mx-auto w-full max-w-2xl pb-24">
+      <header className="pt-6 text-center sm:pt-10">
+        <p className="text-xs font-semibold uppercase tracking-[0.3em] text-black/60">
+          Your Birthday
+        </p>
+        <h1 className="mt-3 font-serif text-4xl font-semibold tracking-tight text-black sm:text-5xl">
+          {formattedDate}
+        </h1>
+        <p className="mt-4 text-sm text-black/60">
+          Born on a {weekday} · {season.name}
+        </p>
+
+        <div className="mt-8 flex justify-center">
+          <div
+            className="flex h-20 w-20 items-center justify-center rounded-full text-4xl"
+            style={{ backgroundColor: westernSign.color, color: readableOn(westernSign.color) }}
+            aria-hidden
+          >
+            <span style={{ lineHeight: 1 }}>{westernSign.symbol}</span>
+          </div>
+        </div>
+        <h2 className="mt-4 font-serif text-3xl font-semibold tracking-tight text-black sm:text-4xl">
+          {westernSign.name}
+        </h2>
+        <p className="mt-2 text-sm uppercase tracking-[0.25em] text-black/60">
+          {westernSign.element} · {westernSign.modality} · {westernSign.rulingPlanet}
+        </p>
+
+        <p className="mt-3 text-xs uppercase tracking-[0.25em]" style={{ color: westernSign.color }}>
+          Color: {colorName}
+        </p>
+      </header>
+
+      <ClusterDivider number="01" label="Identity" />
+
+      <Section title="The Sign">
+        <p className="text-base leading-relaxed text-black/85">{westernSign.description}</p>
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Fact label="Symbol" value={westernSign.symbol} />
+          <Fact label="Element" value={<HighlightedTerm term={westernSign.element} color={westernSign.color}><ElementPopoverContent element={westernSign.element} /></HighlightedTerm>} />
+          <Fact label="Modality" value={<HighlightedTerm term={westernSign.modality} color={westernSign.color}><ModalityPopoverContent modality={westernSign.modality} /></HighlightedTerm>} />
+          <Fact label="Ruling Planet" value={<HighlightedTerm term={westernSign.rulingPlanet} color={westernSign.color}><PlanetPopoverContent planet={westernSign.rulingPlanet} /></HighlightedTerm>} />
+          <Fact label="Date Range" value={formatDateRange(westernSign.startDate, westernSign.endDate)} />
+          <Fact label="Lucky Numbers" value={westernSign.luckyNumbers.join(" · ")} />
+        </div>
+      </Section>
+
+      <Section title="Astrological Details">
+        <p className="mb-5 text-sm leading-relaxed text-black/70">
+          Traditional associations for {westernSign.name} beyond the basic element and modality.
+        </p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Fact label="Decan" value={<HighlightedTerm term={`${ordinal(decan)} decan`} color={westernSign.color}><div><p className="text-base font-semibold text-black">{ordinal(decan)} decan</p><p className="mt-2 text-xs uppercase tracking-[0.2em] text-black/50">Sub-ruler: {decanRuler}</p><p className="mt-3 text-sm leading-relaxed text-black/80">Each sign is divided into three 10-day decans. The sub-ruler for your decan is <strong>{decanRuler}</strong>.</p><div className="mt-3"><PlanetPopoverContent planet={decanRuler} /></div></div></HighlightedTerm>} />
+          <Fact label="Polarity" value={<HighlightedTerm term={polarity} color={westernSign.color}><PolarityPopoverContent polarity={polarity} /></HighlightedTerm>} />
+          <Fact label="Natural house" value={ordinal(naturalHouse)} />
+          <Fact label="Opposite sign" value={oppositeSign} />
+          <Fact label="Body part associated" value={bodyPart} />
+          <Fact label="Lucky day of week" value={luckyDay} />
+          <Fact label="Lucky colors" value={westernSign.luckyColors.join(", ")} />
+          <Fact label="Lucky numbers" value={westernSign.luckyNumbers.join(", ")} />
+        </div>
+        <p className="mt-5 text-xs leading-relaxed text-black/50">
+          Day {dayOfSign} of the sign's 30-day span. Decans divide each sign into three 10-day periods, each sub-ruled by a planet from the same elemental triplicity.
+        </p>
+      </Section>
+
+      <Section title="Personality — The Good">
+        <p className="mb-5 text-sm leading-relaxed text-black/70">
+          Traits commonly associated with {westernSign.name}.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {westernSign.goodTraits.map((t) => (
+            <span key={t} className="rounded-full border border-black/25 bg-white px-3 py-1 text-sm font-medium text-black">
+              {t}
+            </span>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Personality — The Bad">
+        <p className="mb-5 text-sm leading-relaxed text-black/70">
+          Challenging traits commonly associated with {westernSign.name}.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {westernSign.badTraits.map((t) => (
+            <span key={t} className="rounded-full border border-black/25 bg-black/[0.03] px-3 py-1 text-sm font-medium text-black/80">
+              {t}
+            </span>
+          ))}
+        </div>
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Fact label="Strengths" value={westernSign.strengths} />
+          <Fact label="Weaknesses" value={westernSign.weaknesses} />
+        </div>
+      </Section>
+
+      <Section title="Compatibility">
+        <p className="mb-5 text-sm leading-relaxed text-black/70">
+          Signs commonly listed as compatible with {westernSign.name}.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {westernSign.compatibleWith.map((t) => (
+            <span key={t} className="rounded-full border border-black/25 bg-white px-3 py-1 text-sm font-medium text-black">
+              {t}
+            </span>
+          ))}
+        </div>
+      </Section>
+
+      <ClusterDivider number="02" label="Other Zodiacs" />
+
+      <Section title="Chinese Zodiac">
+        <p className="text-base leading-relaxed text-black/85">{chineseAnimal.description}</p>
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Fact label="Animal" value={chineseAnimal.name} />
+          <Fact label="Element (this cycle)" value={<HighlightedTerm term={chineseElement} color={westernSign.color}><ChineseElementPopoverContent element={chineseElement} /></HighlightedTerm>} />
+          <Fact label="A few traits" value={chineseAnimal.traits.join(" · ")} />
+          <Fact label="Other years of this animal" value={chineseAnimal.years.filter((y) => y <= (info.date.getFullYear() + 12)).slice(-5).join(" · ")} />
+        </div>
+      </Section>
+
+      <Section title="Mayan Day Sign">
+        <div className="flex items-baseline gap-3">
+          <span className="font-serif text-6xl font-semibold leading-none text-black">
+            {mayanDaySign.number}
+          </span>
+          <div>
+            <p className="text-xl font-semibold text-black">{mayanDaySign.name}</p>
+            <p className="text-xs uppercase tracking-[0.2em] text-black/60">{mayanDaySign.english}</p>
+          </div>
+        </div>
+        <p className="mt-5 text-base leading-relaxed text-black/85">{mayanDaySign.meaning}</p>
+        <p className="mt-4 text-xs leading-relaxed text-black/50">
+          Computed from the Tzolkin, a 260-day Mayan calendar of 20 day signs and 13 numbers. Uses the GMT correlation to the Gregorian calendar.
+        </p>
+      </Section>
+
+      <Section title="Celtic Tree Zodiac">
+        <p className="text-base leading-relaxed text-black/85">{celticTree.description}</p>
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Fact label="Tree" value={celticTree.name} />
+          <Fact label="Date range" value={formatTreeDateRange(celticTree.startDate, celticTree.endDate)} />
+        </div>
+        <div className="mt-5 flex flex-wrap gap-2">
+          {celticTree.traits.map((t) => (
+            <span key={t} className="rounded-full border border-black/25 bg-white px-3 py-1 text-sm font-medium text-black">
+              {t}
+            </span>
+          ))}
+        </div>
+      </Section>
+
+      <ClusterDivider number="03" label="Numbers & Fate" />
+
+      <Section title="Numerology — Life Path">
+        <div className="flex items-baseline gap-3">
+          <span className="font-serif text-6xl font-semibold leading-none text-black">
+            {lifePathNumber}
+          </span>
+          <p className="text-sm uppercase tracking-[0.2em] text-black/60">
+            Life Path Number
+          </p>
+        </div>
+        <p className="mt-5 text-base leading-relaxed text-black/85">{lifePathName}</p>
+        <p className="mt-4 text-sm leading-relaxed text-black/70">
+          Sum of all digits in your birth date, reduced to a single digit. Master numbers 11, 22, and 33 are kept whole.
+        </p>
+      </Section>
+
+      <Section title="Tarot Birth Card">
+        <div className="flex items-baseline gap-3">
+          <span className="font-serif text-6xl font-semibold leading-none text-black">
+            {tarotCard.number === 22 ? "0 / 22" : String(tarotCard.number)}
+          </span>
+          <p className="text-xl font-semibold text-black">{tarotCard.name}</p>
+        </div>
+        <p className="mt-5 text-base leading-relaxed text-black/85">{tarotCard.meaning}</p>
+        <p className="mt-4 text-xs leading-relaxed text-black/50">
+          Calculated from the sum of your birth month and day, reduced by digit sum to a number between 1 and 22. Number 22 corresponds to card 0 (The Fool) in the Major Arcana.
+        </p>
+      </Section>
+
+      <Section title="Fate & Luck Through Life">
+        <div className="flex items-baseline gap-3">
+          <span className="font-serif text-6xl font-semibold leading-none text-black">
+            {personalYear.number}
+          </span>
+          <div>
+            <p className="text-base font-semibold text-black">
+              Personal Year {personalYear.number}: {personalYear.name}
+            </p>
+            <p className="text-xs uppercase tracking-[0.2em] text-black/60">
+              Theme for {personalYear.year}
+            </p>
+          </div>
+        </div>
+        <p className="mt-4 text-sm leading-relaxed text-black/70">{personalYear.description}</p>
+        <p className="mt-3 text-xs leading-relaxed text-black/50">
+          Personal Year cycles every 9 years (plus master years 11/22/33). Calculated from birth month + birth day + digits of the current year.
+        </p>
+
+        <div className="mt-10 border-t border-black/10 pt-6">
+          <div className="text-base font-semibold text-black">
+            Current Planetary Life Period:{" "}
+            <HighlightedTerm term={planetaryPeriod.planet} color={westernSign.color}>
+              <PlanetPopoverContent planet={planetaryPeriod.planet} />
+            </HighlightedTerm>
+          </div>
+          <p className="text-xs uppercase tracking-[0.2em] text-black/60">
+            Ages {planetaryPeriod.ageRange}
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-black/70">{planetaryPeriod.description}</p>
+          <p className="mt-3 text-xs leading-relaxed text-black/50">
+            Per the Chaldean sequence, the seven classical planets rule successive phases of life — from the Moon (childhood) outward to Saturn (late life).
+          </p>
+        </div>
+
+        <div className="mt-10 border-t border-black/10 pt-6">
+          <div className="flex items-baseline gap-3">
+            <span className="font-serif text-6xl font-semibold leading-none text-black">
+              {birthDayNumber.number}
+            </span>
+            <div>
+              <p className="text-base font-semibold text-black">{birthDayNumber.name}</p>
+              <p className="text-xs uppercase tracking-[0.2em] text-black/60">
+                Birth Day Number (constant through life)
+              </p>
+            </div>
+          </div>
+          <p className="mt-3 text-sm leading-relaxed text-black/70">{birthDayNumber.description}</p>
+        </div>
+
+        <div className="mt-10 border-t border-black/10 pt-6">
+          <p className="text-base font-semibold text-black">
+            Next Jupiter Return: age {jupiterReturn.next.age} ({jupiterReturn.next.year})
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-black/70">
+            Jupiter returns to its natal position approximately every 12 years. Each return marks the opening of a new growth, opportunity, and expansion cycle — traditionally a lucky threshold.
+          </p>
+          {jupiterReturn.last && (
+            <p className="mt-2 text-xs text-black/50">
+              Last Jupiter return: age {jupiterReturn.last.age} ({jupiterReturn.last.year}).
+            </p>
+          )}
+        </div>
+
+        <div className="mt-10 border-t border-black/10 pt-6">
+          <p className="text-base font-semibold text-black">
+            Next Saturn Return: age {saturnReturn.next.age} ({saturnReturn.next.year})
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-black/70">
+            Saturn returns to its natal position approximately every 29.5 years. Saturn returns mark major life restructuring, maturation, and the reckoning of choices made in the previous cycle. Often described as the most consequential threshold in adult life.
+          </p>
+          {saturnReturn.last && (
+            <p className="mt-2 text-xs text-black/50">
+              Last Saturn return: age {saturnReturn.last.age} ({saturnReturn.last.year}).
+            </p>
+          )}
+        </div>
+      </Section>
+
+      <ClusterDivider number="04" label="Calendar Facts" />
+
+      <Section title="The Day & The Season">
+        <div className="mb-6">
+          <Fact label="Day of week" value={weekday} inline />
+          <p className="mt-2 text-sm leading-relaxed text-black/70">{weekdaySymbolism}</p>
+        </div>
+        <div>
+          <Fact label="Season (N. hemisphere)" value={season.name} inline />
+          <p className="mt-2 text-sm leading-relaxed text-black/70">{season.description}</p>
+        </div>
+      </Section>
+
+      <Separator className="my-12 bg-black/15" />
+
+      <Section title="The Stone & The Flower">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
+          <div>
+            <Fact label="Birthstone" value={birthstone.name} inline />
+            <p className="mt-2 text-sm leading-relaxed text-black/70">{birthstone.meaning}</p>
+          </div>
+          <div>
+            <Fact label="Birth flower" value={birthFlower.name} inline />
+            <p className="mt-2 text-sm leading-relaxed text-black/70">{birthFlower.meaning}</p>
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Astronomical Notes">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+          <Stat label="Sun's longitude" value={`${sunLongitude}°`} />
+          <Stat label="Day of year" value={String(dayOfYear)} />
+          <Stat label="Days left in year" value={String(daysRemainingInYear)} />
+        </div>
+        <p className="mt-5 text-xs leading-relaxed text-black/50">
+          Ecliptic longitude is the Sun's apparent position along the zodiac belt, measured from the vernal equinox (0° Aries). The Sun moves approximately 1° per day. Day of year is counted from January 1.
+        </p>
+      </Section>
+
+      <Separator className="my-12 bg-black/15" />
+
+      <Section title="By the Numbers">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+          <Stat label="Age" value={String(age)} />
+          <Stat label="Days old" value={daysOld.toLocaleString()} />
+          <Stat label="Days until next birthday" value={String(daysUntilNextBirthday)} />
+        </div>
+        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-3">
+          <Stat label="Next half-birthday" value={formatShortDate(halfBirthday)} />
+          <Stat label="Golden birthday year" value={String(goldenBirthday.year)} />
+          <Stat
+            label={
+              goldenBirthday.status === "past"
+                ? "Years since golden birthday"
+                : goldenBirthday.status === "future"
+                ? "Years until golden birthday"
+                : "This is your golden birthday"
+            }
+            value={goldenBirthday.status === "current" ? "—" : String(goldenBirthday.yearsFromNow)}
+          />
+        </div>
+        <p className="mt-6 text-xs leading-relaxed text-black/50">
+          Calculated against today's date. Golden birthday is the year your age matches the day of the month you were born.
+        </p>
+      </Section>
+
+      <footer className="mt-16 border-t border-black/10 pt-6 text-xs leading-relaxed text-black/50">
+        <p>
+          Descriptions are based on traditional astrological and numerological associations.
+        </p>
+      </footer>
+
+      <div className="mt-10 flex justify-center pb-10">
+        <button
+          type="button"
+          onClick={onReset}
+          className="h-12 rounded-none px-8 text-sm font-semibold uppercase tracking-[0.25em] transition-opacity hover:opacity-90"
+          style={{
+            backgroundColor: westernSign.color,
+            color: readableOn(westernSign.color),
+          }}
+        >
+          Choose Again
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ============ ROOT COMPONENT ============ */
+
+function Home() {
+  const [dateString, setDateString] = useState("");
+  const [submittedDate, setSubmittedDate] = useState(null);
+  const [error, setError] = useState("");
+
+  const info = useMemo(() => {
+    if (!submittedDate) return null;
+    return getBirthdayInfo(submittedDate);
+  }, [submittedDate]);
+
+  const zodiacColor = info?.westernSign.color ?? "#000000";
+  const zodiacColorName = info?.westernSign.colorName ?? "";
+  const zodiacName = info?.westernSign.name ?? "";
+
+  const handleSubmit = () => {
+    if (!dateString) {
+      setError("Please choose a date.");
+      return;
+    }
+    const parts = dateString.split("-").map(Number);
+    if (parts.length !== 3 || parts.some((n) => isNaN(n))) {
+      setError("Date format wasn't recognized.");
+      return;
+    }
+    const [year, month, day] = parts;
+    const date = new Date(year, month - 1, day, 12, 0, 0);
+    if (isNaN(date.getTime())) {
+      setError("That date didn't parse correctly.");
+      return;
+    }
+    setError("");
+    setSubmittedDate(date);
+  };
+
+  const handleReset = () => {
+    setSubmittedDate(null);
+    setDateString("");
+    setError("");
+  };
+
+  return (
+    <div className="min-h-screen w-full bg-white" style={{ padding: "1.5rem" }}>
+      <div
+        className="grid w-full"
+        style={{
+          gridTemplateColumns: "clamp(28px, 5vw, 72px) minmax(0, 1fr) clamp(28px, 5vw, 72px)",
+          gap: "0",
+          minHeight: "calc(100vh - 3rem)",
+        }}
+      >
+        <div
+          aria-hidden
+          className="sidebar-anim sticky top-6 self-start"
+          style={{
+            height: info ? "calc(100vh - 3rem)" : "0",
+            backgroundColor: info ? zodiacColor : "transparent",
+            transition: "background-color 600ms ease",
+          }}
+        />
+        <main
+          className="flex min-w-0 flex-col"
+          style={{ padding: "1.5rem clamp(1.5rem, 4vw, 3rem)" }}
+        >
+          {!info ? (
+            <FormView
+              dateString={dateString}
+              setDateString={setDateString}
+              error={error}
+              onSubmit={handleSubmit}
+            />
+          ) : (
+            <InfoView
+              info={info}
+              formattedDate={formatLongDate(info.date)}
+              onReset={handleReset}
+              colorName={zodiacColorName}
+              zodiacName={zodiacName}
+            />
+          )}
+        </main>
+        <div
+          aria-hidden
+          className="sidebar-anim sticky top-6 self-start"
+          style={{
+            height: info ? "calc(100vh - 3rem)" : "0",
+            backgroundColor: info ? zodiacColor : "transparent",
+            transition: "background-color 600ms ease",
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/* ============ RENDER ============ */
+
+const root = createRoot(document.getElementById("root"));
+root.render(<Home />);
+</script>
+<script>
+// Manually transpile and execute the app source with the classic JSX runtime
+// (React 18 UMD doesn't expose react/jsx-runtime as an ESM module).
+(function () {
+  function run() {
+    var srcEl = document.getElementById('app-source');
+    if (!srcEl || typeof Babel === 'undefined' || typeof React === 'undefined' || typeof ReactDOM === 'undefined') {
+      // Try again in a moment — CDNs may still be loading.
+      return false;
+    }
+    try {
+      var out = Babel.transform(srcEl.textContent, {
+        presets: [['react', { runtime: 'classic' }]],
+      });
+      var s = document.createElement('script');
+      s.type = 'text/javascript';
+      s.textContent = out.code;
+      document.body.appendChild(s);
+    } catch (e) {
+      var err = document.createElement('pre');
+      err.style.cssText = 'padding:1rem;background:#fff5f5;color:#900;border:1px solid #fbb;font-family:monospace;white-space:pre-wrap;';
+      err.textContent = 'Babel transpile error: ' + (e && e.message ? e.message : String(e));
+      document.body.appendChild(err);
+    }
+    return true;
+  }
+  // Wait for everything to load before transpiling.
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setTimeout(function () { if (!run()) setTimeout(run, 100); }, 0);
+  } else {
+    window.addEventListener('DOMContentLoaded', function () { if (!run()) setTimeout(run, 100); });
+  }
+})();
+</script>
+</body>
+</html>
